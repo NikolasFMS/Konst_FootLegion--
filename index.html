@@ -1,0 +1,891 @@
+<!doctype html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FootLegion Prompt Combiner</title>
+    <!-- Tailwind Play CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Fonts -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Outfit', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            green: '#00c853',
+                            'green-dark': '#00a33f',
+                            gold: '#ffd700',
+                            'gold-dark': '#e6c200',
+                        },
+                        zinc: {
+                            950: '#09090b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style type="text/css">
+        /* Custom Utilities & Styles */
+        body {
+            background-color: #09090b;
+            /* zinc-950 */
+            color: #d4d4d8;
+            /* zinc-300 */
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #27272a;
+            /* zinc-800 */
+            border-radius: 9999px;
+            border: 1px solid #18181b;
+            /* zinc-900 */
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #3f3f46;
+            /* zinc-700 */
+        }
+
+        .fade-in {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px) scale(0.95);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .sidebar-closed {
+            width: 0 !important;
+            opacity: 0 !important;
+            pointer-events: none;
+        }
+
+        .modal-backdrop {
+            background-color: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(8px);
+        }
+
+        /* Base Prompt Editor Animation */
+        .base-prompt-transition {
+            transition: all 0.3s ease;
+        }
+    </style>
+</head>
+
+<body class="antialiased selection:bg-amber-500/30 overflow-hidden font-sans text-zinc-300">
+    <div id="app" class="flex h-screen w-full overflow-hidden relative">
+        <!-- Modal for Adding Prompt -->
+        <div id="prompt-modal"
+            class="fixed inset-0 z-[100] flex items-center justify-center p-4 modal-backdrop hidden opacity-0 transition-opacity duration-300">
+            <div class="bg-zinc-900 border border-zinc-800 w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-300"
+                id="modal-content">
+                <div class="p-6 border-b border-zinc-800 flex justify-between items-center">
+                    <h3 class="text-lg font-bold text-zinc-100">Добавить новый промт</h3>
+                    <button id="close-modal-btn" class="text-zinc-500 hover:text-zinc-300 transition-colors">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                <div class="p-6 space-y-4">
+                    <div>
+                        <label
+                            class="block text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-1.5">Категория</label>
+                        <div class="flex gap-2">
+                            <button data-target-cat="Женский"
+                                class="cat-sel-btn flex-1 py-2 px-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-400 text-xs font-medium transition-all hover:bg-amber-500/20">Женский</button>
+                            <button data-target-cat="Мужской"
+                                class="cat-sel-btn flex-1 py-2 px-3 rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-500 text-xs font-medium transition-all hover:bg-zinc-900 hover:text-zinc-300">Мужской</button>
+                        </div>
+                    </div>
+                    <div>
+                        <label
+                            class="block text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-1.5">Название
+                            промта</label>
+                        <input type="text" id="new-prompt-name"
+                            class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-zinc-200 focus:border-amber-500/50 outline-none"
+                            placeholder="Напр: Крупный план лица">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-1.5">Текст
+                            промта</label>
+                        <textarea id="new-prompt-text"
+                            class="w-full h-48 bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-400 font-mono focus:border-amber-500/50 outline-none resize-none custom-scrollbar"></textarea>
+                    </div>
+                </div>
+                <div class="p-6 bg-zinc-950/50 border-t border-zinc-800 flex gap-3">
+                    <button id="cancel-modal-btn"
+                        class="flex-1 py-2.5 rounded-lg border border-zinc-800 text-zinc-400 text-sm font-medium hover:bg-zinc-800 transition-colors">Отмена</button>
+                    <button id="save-prompt-btn"
+                        class="flex-1 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black text-sm font-bold shadow-lg shadow-amber-500/20 transition-all">Сохранить</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Drag & Drop Overlay -->
+        <div id="drag-overlay"
+            class="absolute inset-0 z-50 bg-black/80 backdrop-blur-sm border-2 border-dashed border-amber-500/50 m-4 rounded-3xl flex flex-col items-center justify-center pointer-events-none hidden opacity-0 transition-opacity duration-300">
+            <div class="w-24 h-24 rounded-full bg-amber-500/20 flex items-center justify-center mb-6 animate-bounce">
+                <i data-lucide="upload" class="w-10 h-10 text-amber-400"></i>
+            </div>
+            <h2 class="text-3xl font-bold text-zinc-100 mb-2">Отпустите файлы здесь</h2>
+            <p class="text-zinc-400">Поддерживаются текстовые файлы (.txt)</p>
+        </div>
+
+        <!-- --- SIDEBAR --- -->
+        <aside id="sidebar"
+            class="flex flex-col bg-zinc-900/40 border-r border-zinc-800/50 backdrop-blur-xl z-10 shadow-2xl shrink-0 w-[340px] transition-all duration-300">
+            <!-- Sidebar Header -->
+            <div class="p-4 border-b border-zinc-800/50 bg-zinc-950">
+                <div class="flex items-center gap-2.5 mb-4">
+                    <div
+                        class="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/20">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-black"></i>
+                    </div>
+                    <h1 class="text-xs font-bold tracking-widest text-zinc-100 uppercase">
+                        ГЕНЕРАТОР ПЕРСОНАЖЕЙ
+                    </h1>
+                </div>
+
+                <button id="select-folder-btn"
+                    class="w-full group relative flex items-center justify-center gap-2 py-2.5 px-4 bg-zinc-800/50 hover:bg-amber-500/10 border border-zinc-700/50 hover:border-amber-500/30 rounded-lg transition-all duration-300 text-xs font-medium text-zinc-300 hover:text-amber-400">
+                    <i data-lucide="folder-open" class="w-4 h-4"></i>
+                    <span>Выбрать папку</span>
+                    <div
+                        class="absolute inset-0 rounded-lg bg-gradient-to-r from-amber-500/0 via-amber-500/5 to-amber-500/0 opacity-0 group-hover:opacity-100 transition-opacity duration-500">
+                    </div>
+                </button>
+                <input type="file" id="folder-input" webkitdirectory directory multiple class="hidden" />
+
+                <!-- Search Bar -->
+                <div class="mt-3 relative" style="display: none;">
+                    <i data-lucide="search"
+                        class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"></i>
+                    <input type="text" id="search-input" placeholder="Поиск персонажа..."
+                        class="w-full bg-zinc-950/50 border border-zinc-800/50 rounded-lg pl-9 pr-3 py-2 text-xs text-zinc-300 focus:outline-none focus:border-amber-500/50 transition-colors" />
+                </div>
+            </div>
+
+            <!-- Character List -->
+            <div id="character-list" class="flex-1 overflow-y-auto p-2 space-y-1.5 custom-scrollbar min-w-[340px]">
+            </div>
+
+            <!-- Base Prompt Editor -->
+            <div class="p-4 border-t border-zinc-800/50 bg-zinc-900/80 backdrop-blur-md min-w-[340px] relative">
+                <div class="flex items-center justify-between mb-2.5">
+                    <div class="flex items-center gap-2 text-zinc-400">
+                        <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+                        <span class="text-[10px] font-semibold uppercase tracking-wider">Базовый промт</span>
+                    </div>
+                    <div class="flex bg-zinc-950 rounded-md p-0.5 border border-zinc-800/50">
+                        <button id="base-pos-top" class="px-2.5 py-1 text-[10px] rounded transition-all">
+                            Сверху
+                        </button>
+                        <button id="base-pos-bottom" class="px-2.5 py-1 text-[10px] rounded transition-all">
+                            Снизу
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Шаблоны -->
+                <div class="flex gap-2 mb-3">
+                    <div class="relative flex-1 group" id="dropdown-female">
+                        <button
+                            class="w-full flex items-center justify-between px-3 py-2 bg-zinc-950 border border-zinc-800/50 hover:border-amber-500/50 rounded-lg text-[10px] font-bold text-zinc-400 transition-all uppercase tracking-wider">
+                            <span>ЖЕНСКИЙ</span>
+                            <i data-lucide="chevron-down" class="w-3 h-3 text-zinc-600"></i>
+                        </button>
+                        <div
+                            class="absolute bottom-full left-0 w-64 mb-0 bg-zinc-900 border border-zinc-800/50 rounded-xl shadow-2xl opacity-0 translate-y-2 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto transition-all z-50 overflow-hidden">
+                            <div
+                                class="p-2 border-b border-zinc-800/50 bg-black text-[9px] font-bold text-zinc-500 uppercase tracking-widest">
+                                Промпты: Женщины</div>
+                            <div class="max-h-60 overflow-y-auto custom-scrollbar" id="list-female"></div>
+                        </div>
+                    </div>
+
+                    <div class="relative flex-1 group" id="dropdown-male">
+                        <button
+                            class="w-full flex items-center justify-between px-3 py-2 bg-zinc-950 border border-zinc-800/50 hover:border-amber-500/50 rounded-lg text-[10px] font-bold text-zinc-400 transition-all uppercase tracking-wider">
+                            <span>МУЖСКОЙ</span>
+                            <i data-lucide="chevron-down" class="w-3 h-3 text-zinc-600"></i>
+                        </button>
+                        <div
+                            class="absolute bottom-full right-0 w-64 mb-0 bg-zinc-900 border border-zinc-800/50 rounded-xl shadow-2xl opacity-0 translate-y-2 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto transition-all z-50 overflow-hidden">
+                            <div
+                                class="p-2 border-b border-zinc-800/50 bg-black text-[9px] font-bold text-zinc-500 uppercase tracking-widest">
+                                Промты: Мужчины</div>
+                            <div class="max-h-60 overflow-y-auto custom-scrollbar" id="list-male"></div>
+                        </div>
+                    </div>
+
+                    <button id="open-add-modal"
+                        class="p-2 bg-amber-500/10 border border-amber-500/20 text-amber-500 hover:bg-amber-500 hover:text-black rounded-lg transition-all"
+                        title="Добавить промт">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <textarea id="base-prompt-input"
+                    class="w-full h-32 bg-zinc-950 border border-zinc-800/50 rounded-lg p-2.5 text-[11px] font-mono text-zinc-400 focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/50 transition-all resize-none custom-scrollbar"
+                    placeholder="Добавьте базовый промт..."></textarea>
+            </div>
+        </aside>
+
+        <!-- --- MAIN CONTENT --- -->
+        <main class="flex-1 flex flex-col relative bg-zinc-950 min-w-0">
+            <!-- Background Gradient -->
+            <div
+                class="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-zinc-900/40 via-transparent to-transparent pointer-events-none">
+            </div>
+
+            <div
+                class="h-14 px-6 flex items-center justify-between border-b border-zinc-800/30 bg-zinc-950/50 backdrop-blur-md sticky top-0 z-10">
+                <div class="flex items-center gap-4">
+                    <button id="toggle-sidebar-btn"
+                        class="p-2 -ml-2 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 rounded-lg transition-colors">
+                        <i data-lucide="panel-left-close" id="sidebar-icon" class="w-4 h-4"></i>
+                    </button>
+                    <div class="flex items-center gap-2.5">
+                        <span class="text-zinc-400 text-xs">Выбрано сценариев:</span>
+                        <span id="selected-count"
+                            class="w-6 h-6 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center font-bold text-xs">0</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="reset-btn"
+                        class="px-3 py-1.5 text-xs font-medium text-zinc-400 hover:text-zinc-200 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                        disabled>Сбросить</button>
+                    <button id="copy-all-json-btn"
+                        class="flex items-center gap-1.5 px-4 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 font-semibold rounded-lg disabled:opacity-30 disabled:cursor-not-allowed transition-all shadow-lg shadow-black/20 hover:shadow-black/40 active:scale-95"
+                        disabled>
+                        <i data-lucide="file-json" class="w-3.5 h-3.5 text-amber-400"></i>
+                        <span class="text-xs">Все JSON</span>
+                    </button>
+                    <button id="copy-all-btn"
+                        class="flex items-center gap-1.5 px-4 py-1.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black font-semibold rounded-lg disabled:opacity-30 disabled:cursor-not-allowed transition-all shadow-lg shadow-amber-500/20 hover:shadow-amber-500/40 active:scale-95"
+                        disabled>
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                        <span class="text-xs">Копировать все</span>
+                    </button>
+                </div>
+            </div>
+            <div id="results-grid" class="flex-1 overflow-y-auto p-6 custom-scrollbar"></div>
+        </main>
+
+        <!-- Toast Notification -->
+        <div id="toast"
+            class="fixed bottom-6 right-6 z-[110] flex items-center gap-2.5 px-5 py-3 bg-zinc-800 border border-zinc-700 rounded-xl shadow-2xl shadow-black/50 opacity-0 pointer-events-none transition-all duration-300 translate-y-20 scale-90">
+            <div class="w-6 h-6 rounded-full bg-amber-500/20 flex items-center justify-center">
+                <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-amber-400"></i>
+            </div>
+            <span id="toast-msg" class="text-zinc-200 text-sm font-medium"></span>
+        </div>
+    </div>
+
+    <script>
+        // --- Constants & Initial State ---
+        const DEFAULT_FEMALE = ``;
+
+        const INITIAL_TEMPLATES = {
+            'Женский': {
+                'Крупный план': `Use photo 1 as the first facial identity source and use the written prompt as the second facial identity source. Create one single new person whose face is a true 50/50 hybrid. (фото лица крупным плана. Создай повседневную фотографию Молодая женщина, 24 лет. фото сделано на смартфон iphone 16 pro max) ` + DEFAULT_FEMALE,
+                'Средний план': `(Medium Long Shot. Создай повседневную фотографию Молодая женщина, 24 лет. фото сделано на смартфон iphone 16 pro max) ` + DEFAULT_FEMALE,
+                'Дальний план': `строго Используй референсы фото 1 лицо, фото 2 телосложение. (Создай повседневную фотографию Молодая женщина, 24 лет. фото сделано на смартфон iphone 16 pro max) ` + DEFAULT_FEMALE
+            },
+            'Мужской': {
+                'Крупный план': `Use photo 1 as the first facial identity source and use the written prompt as the second facial identity source. (фото лица крупным плана. Создай повседневную фотографию Мужчина, 28 лет. фото сделано на смартфон iphone 16 pro max) Natural male skin texture.`,
+                'Средний план': `(Medium Long Shot. Создай повседневную фотографию Мужчина, 28 лет. фото сделано на смартфон iphone 16 pro max) Natural male skin texture.`,
+                'Дальний план': `строго Используй референсы фото 1 лицо, фото 2 телосложение. (Создай повседневную фотографию Мужчина, 28 лет. фото сделано на смартфон iphone 16 pro max) Natural male skin texture.`
+            }
+        };
+
+        // --- Storage Helper ---
+        function loadTemplates() {
+            try {
+                const saved = localStorage.getItem('prompt_templates');
+                return saved ? JSON.parse(saved) : INITIAL_TEMPLATES;
+            } catch (e) { return INITIAL_TEMPLATES; }
+        }
+
+        function saveTemplates() {
+            localStorage.setItem('prompt_templates', JSON.stringify(state.templates));
+        }
+
+        let state = {
+            characters: [],
+            searchTerm: '',
+            selectedScenarios: {},
+            basePrompt: DEFAULT_FEMALE,
+            basePos: 'bottom',
+            openGroups: { 0: true },
+            isSidebarOpen: true,
+            editedPrompts: {},
+            viewMode: {}, // 'text' or 'json' for each key
+            templates: loadTemplates(),
+            currentCat: 'Женский',
+            editingTemplate: null // { cat, name }
+        };
+
+        // --- Helpers ---
+        function highlightJson(json) {
+            if (typeof json !== 'string') {
+                json = JSON.stringify(json, null, 2);
+            }
+            return json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, function (match) {
+                    let cls = 'text-amber-400'; // string
+                    if (/^"/.test(match)) {
+                        if (/:$/.test(match)) {
+                            cls = 'text-zinc-500'; // key
+                        } else {
+                            cls = 'text-amber-400'; // string
+                        }
+                    } else if (/true|false/.test(match)) {
+                        cls = 'text-blue-400'; // boolean
+                    } else if (/null/.test(match)) {
+                        cls = 'text-red-400'; // null
+                    } else {
+                        cls = 'text-orange-400'; // number
+                    }
+                    return '<span class="' + cls + '">' + match + '</span>';
+                });
+        }
+
+        // --- DOM Elements ---
+        const el = {
+            sidebar: document.getElementById('sidebar'),
+            toggleSidebarBtn: document.getElementById('toggle-sidebar-btn'),
+            sidebarIcon: document.getElementById('sidebar-icon'),
+            characterList: document.getElementById('character-list'),
+            resultsGrid: document.getElementById('results-grid'),
+            selectedCount: document.getElementById('selected-count'),
+            searchInput: document.getElementById('search-input'),
+            folderInput: document.getElementById('folder-input'),
+            selectFolderBtn: document.getElementById('select-folder-btn'),
+            basePromptInput: document.getElementById('base-prompt-input'),
+            basePosTop: document.getElementById('base-pos-top'),
+            basePosBottom: document.getElementById('base-pos-bottom'),
+            resetBtn: document.getElementById('reset-btn'),
+            copyAllBtn: document.getElementById('copy-all-btn'),
+            copyAllJsonBtn: document.getElementById('copy-all-json-btn'),
+            dragOverlay: document.getElementById('drag-overlay'),
+            toast: document.getElementById('toast'),
+            toastMsg: document.getElementById('toast-msg'),
+            promptModal: document.getElementById('prompt-modal'),
+            openAddModalBtn: document.getElementById('open-add-modal'),
+            closeModalBtn: document.getElementById('close-modal-btn'),
+            cancelModalBtn: document.getElementById('cancel-modal-btn'),
+            savePromptBtn: document.getElementById('save-prompt-btn'),
+            newPromptName: document.getElementById('new-prompt-name'),
+            newPromptText: document.getElementById('new-prompt-text'),
+            listFemale: document.getElementById('list-female'),
+            listMale: document.getElementById('list-male'),
+            modalContent: document.getElementById('modal-content')
+        };
+
+        // --- Initialization ---
+        function init() {
+            el.basePromptInput.value = state.basePrompt;
+            renderSidebar();
+            renderResults();
+            updateDropdowns();
+            updateBasePosUI();
+            setupEventListeners();
+            refreshIcons();
+        }
+
+        function refreshIcons() {
+            if (window.lucide) window.lucide.createIcons();
+        }
+
+        function updateBasePosUI() {
+            const isTop = state.basePos === 'top';
+            const baseClass = "px-2.5 py-1 text-[10px] rounded transition-all font-medium";
+            const activeClass = "bg-zinc-800 text-zinc-200 shadow-sm";
+            const inactiveClass = "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/30";
+
+            el.basePosTop.className = `${baseClass} ${isTop ? activeClass : inactiveClass}`;
+            el.basePosBottom.className = `${baseClass} ${!isTop ? activeClass : inactiveClass}`;
+        }
+
+        function updateDropdowns() {
+            const renderList = (cat, container) => {
+                const items = state.templates[cat];
+                container.innerHTML = Object.keys(items).map(name => `
+            <div class="group/item flex items-center justify-between border-b border-zinc-800/50 last:border-0 hover:bg-zinc-800/50 transition-colors">
+              <button class="flex-1 text-left px-4 py-2 text-[11px] text-zinc-400 group-hover/item:text-amber-400 transition-colors font-medium" data-apply-template="${cat}:${name}">
+                ${name}
+              </button>
+              <div class="flex">
+                <button class="px-2 py-2 text-zinc-600 hover:text-amber-400 transition-all" data-edit-template-btn="${cat}:${name}" title="Редактировать шаблон">
+                  <i data-lucide="edit-3" class="w-3 h-3"></i>
+                </button>
+                <button class="px-2 py-2 text-zinc-600 hover:text-red-400 transition-all" data-delete-template="${cat}:${name}" title="Удалить шаблон">
+                  <i data-lucide="trash-2" class="w-3 h-3"></i>
+                </button>
+              </div>
+            </div>
+          `).join('');
+                refreshIcons();
+            };
+            renderList('Женский', el.listFemale);
+            renderList('Мужской', el.listMale);
+        }
+
+        // --- Logic ---
+        async function processFiles(files) {
+            const txtFiles = Array.from(files).filter(f => f.name.endsWith('.txt'));
+            const parsedChars = [];
+            for (const file of txtFiles) {
+                const text = await file.text();
+                const charData = parseFile(text, file.name);
+                if (charData) parsedChars.push(charData);
+            }
+            state.characters = parsedChars;
+            state.selectedScenarios = {};
+            state.editedPrompts = {};
+            state.openGroups = parsedChars.length > 0 ? { 0: true } : {};
+            renderSidebar();
+            renderResults();
+        }
+
+        function parseFile(text, fileName) {
+            const headerMatch = text.match(/FOOTLEGION\s*\|\s*БРАЗИЛИЯ\s*.*?\|\s*(.*?)\s*[—|-]\s*(.*)/i);
+            const name = headerMatch ? headerMatch[1].trim() : fileName.replace('.txt', '');
+            const role = headerMatch ? headerMatch[2].split('\n')[0].trim() : '';
+            const scenarios = [];
+            const parts = text.split(/===\s*ВАРИАНТ\s*\d+:\s*(.*?)\s*===/g);
+            for (let i = 1; i < parts.length; i += 2) {
+                const title = parts[i].trim();
+                let body = parts[i + 1] || '';
+                body = body.split('################')[0].split('ЧАСТЬ')[0].trim();
+                if (body) scenarios.push({ id: `${name}_${i}`, title, sections: parseSections(body) });
+            }
+            return scenarios.length > 0 ? { name, role, scenarios } : null;
+        }
+
+        function parseSections(body) {
+            const regex = /(?:^|\n)([A-ZА-ЯЁ\s]+:)/g;
+            const matches = [];
+            let match;
+            while ((match = regex.exec(body)) !== null) {
+                matches.push({ label: match[1].trim().replace(':', ''), contentStart: match.index + match[0].length });
+            }
+            if (matches.length === 0) return [{ label: "ТЕКСТ", content: body }];
+            const sections = [];
+            for (let i = 0; i < matches.length; i++) {
+                const start = matches[i].contentStart;
+                const end = (i + 1 < matches.length) ? (body.lastIndexOf('\n', matches[i + 1].contentStart - matches[i + 1].label.length - 3)) : body.length;
+                let content = body.substring(start, end === -1 ? body.length : end).trim().replace(/^[:\s]+/, '');
+                if (content || matches[i].label) sections.push({ label: matches[i].label, content });
+            }
+            return sections;
+        }
+
+        function renderSidebar() {
+            const filtered = state.characters.map((c, i) => ({ c, i })).filter(({ c }) =>
+                c.name.toLowerCase().includes(state.searchTerm.toLowerCase()) ||
+                c.role.toLowerCase().includes(state.searchTerm.toLowerCase())
+            );
+            if (state.characters.length === 0) {
+                el.characterList.innerHTML = `
+            <div class="flex flex-col items-center justify-center h-full text-zinc-500 space-y-3 p-4 text-center">
+              <div class="w-12 h-12 rounded-full bg-zinc-800/30 flex items-center justify-center border border-zinc-800/50">
+                <i data-lucide="upload" class="w-5 h-5 text-zinc-600"></i>
+              </div>
+              <p class="text-xs">Загрузите текстовые файлы персонажей для начала работы</p>
+            </div>`;
+            } else if (filtered.length === 0) {
+                el.characterList.innerHTML = `<div class="text-center p-4 text-xs text-zinc-500">Персонажи не найдены</div>`;
+            } else {
+                el.characterList.innerHTML = filtered.map(({ c, i }) => {
+                    const allSelected = c.scenarios.every((_, sIdx) => state.selectedScenarios[`${i}_${sIdx}`]);
+                    const isOpen = !!state.openGroups[i];
+
+                    return `
+              <div class="rounded-lg overflow-hidden border border-zinc-800/30 bg-zinc-900/20 mb-1.5">
+                <div class="w-full flex items-center justify-between p-3 hover:bg-zinc-800/40 transition-colors cursor-pointer" data-toggle-group="${i}">
+                  <div class="flex flex-col items-start text-left flex-1">
+                    <span class="font-medium text-sm text-zinc-200">${c.name}</span>
+                    ${c.role ? `<span class="text-[10px] text-amber-500/80 mt-0.5 uppercase tracking-wider font-bold">${c.role}</span>` : ''}
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button class="p-1.5 rounded-md transition-colors ${allSelected ? 'text-amber-400 bg-amber-500/10' : 'text-zinc-500 hover:bg-zinc-700/50 hover:text-zinc-300'}" data-toggle-all-scenarios="${i}" title="${allSelected ? 'Снять выбор' : 'Выбрать все'}">
+                      <i data-lucide="check-square" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-zinc-500 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}"></i>
+                  </div>
+                </div>
+                <div class="overflow-hidden bg-zinc-950/30 ${isOpen ? 'h-auto opacity-100' : 'h-0 opacity-0'} transition-all duration-300">
+                  <div class="p-1.5 space-y-1">
+                    ${c.scenarios.map((scene, sIdx) => {
+                        const isSelected = !!state.selectedScenarios[`${i}_${sIdx}`];
+                        return `
+                        <button class="w-full flex items-center gap-2.5 p-2 rounded-md text-xs transition-all duration-200 ${isSelected ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' : 'hover:bg-zinc-800/50 text-zinc-400 border border-transparent'}" data-toggle-scenario="${i}_${sIdx}">
+                          <div class="w-3.5 h-3.5 rounded-full border flex items-center justify-center transition-colors shrink-0 ${isSelected ? 'border-amber-500 bg-amber-500' : 'border-zinc-600'}">
+                            ${isSelected ? `<i data-lucide="check-circle-2" class="w-2.5 h-2.5 text-black"></i>` : ''}
+                          </div>
+                          <span class="truncate text-left flex-1 font-medium">${scene.title}</span>
+                        </button>`;
+                    }).join('')}
+                  </div>
+                </div>
+              </div>`;
+                }).join('');
+            }
+            refreshIcons();
+        }
+
+        function renderResults() {
+            const keys = Object.keys(state.selectedScenarios);
+            el.selectedCount.textContent = keys.length;
+            el.resetBtn.disabled = el.copyAllBtn.disabled = el.copyAllJsonBtn.disabled = keys.length === 0;
+            if (keys.length === 0) {
+                el.resultsGrid.innerHTML = `
+            <div class="h-full flex flex-col items-center justify-center text-zinc-500 space-y-3">
+              <div class="w-16 h-16 rounded-full bg-zinc-900/50 border border-zinc-800/50 flex items-center justify-center shadow-inner">
+                <i data-lucide="sparkles" class="w-6 h-6 text-zinc-700"></i>
+              </div>
+              <p class="text-base font-medium text-zinc-400">Очередь пуста</p>
+              <p class="text-xs text-zinc-500">Выберите сценарии в левой панели для формирования промтов</p>
+            </div>`;
+                return;
+            }
+            el.resultsGrid.innerHTML = `<div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-5 auto-rows-max">
+          ${keys.map(key => {
+                const [cIdx, sIdx] = key.split('_').map(Number);
+                const char = state.characters[cIdx];
+                const scene = char.scenarios[sIdx];
+                const disabled = state.selectedScenarios[key] || [];
+                const isJsonMode = state.viewMode[key] === 'json';
+
+                return `
+              <div class="fade-in group flex flex-col bg-zinc-900/40 border border-zinc-800/50 hover:border-amber-500/30 rounded-xl overflow-hidden backdrop-blur-sm transition-all shadow-xl shadow-black/20 h-[400px]">
+                <div class="p-4 border-b border-zinc-800/50 bg-zinc-900/50 shrink-0">
+                  <div class="flex justify-between items-start gap-3">
+                    <div class="min-w-0">
+                      <h3 class="text-amber-400 font-bold text-xs mb-0.5 leading-tight truncate uppercase tracking-widest">${char.name}</h3>
+                      <p class="text-zinc-200 font-medium text-sm leading-snug truncate">${scene.title}</p>
+                    </div>
+                    <button data-remove-card="${key}" class="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-400/10 rounded-md transition-colors shrink-0">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="p-4 flex-1 flex flex-col gap-3 min-h-0">
+                  <div class="flex flex-wrap gap-1.5 shrink-0 max-h-20 overflow-y-auto custom-scrollbar">
+                    ${scene.sections.map(sec => {
+                    const isDisabled = disabled.includes(sec.label);
+                    return `
+                        <button class="px-2.5 py-0.5 text-[10px] font-bold rounded-full border transition-all uppercase tracking-tighter ${isDisabled ? 'bg-zinc-950 border-zinc-800 text-zinc-600 line-through opacity-50' : 'bg-zinc-800 border-zinc-700 text-zinc-300 hover:border-amber-500/50 hover:text-amber-400'}" data-toggle-section="${key}:${sec.label}">${sec.label}</button>
+                      `;
+                }).join('')}
+                  </div>
+                  <div class="flex-1 min-h-0 relative">
+                    ${isJsonMode ? `
+                      <div class="w-full h-full bg-zinc-950/80 rounded-lg p-3 border border-zinc-800/50 overflow-y-auto custom-scrollbar font-mono text-[10px] leading-tight">
+                        <pre class="whitespace-pre-wrap">${highlightJson(getFullJsonPrompt(key))}</pre>
+                      </div>
+                    ` : `
+                      <textarea class="w-full h-full bg-zinc-950/50 rounded-lg p-3 border border-zinc-800/30 text-[11px] text-zinc-400 leading-relaxed font-mono resize-none focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/50 transition-all custom-scrollbar" data-edit-prompt="${key}">${getBodyText(key)}</textarea>
+                    `}
+                  </div>
+                </div>
+                <div class="p-3 border-t border-zinc-800/50 bg-zinc-900/30 shrink-0 flex gap-2">
+                  <button class="flex-1 flex items-center justify-center gap-1.5 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold rounded-lg transition-colors uppercase tracking-wider" data-copy-single="${key}">
+                    <i data-lucide="copy" class="w-3 h-3"></i> Промт
+                  </button>
+                  <button class="flex-1 flex items-center justify-center gap-1.5 py-2 bg-zinc-900/50 border border-zinc-800 hover:border-amber-500/30 text-zinc-400 hover:text-amber-400 text-xs font-bold rounded-lg transition-all uppercase tracking-wider" data-copy-json="${key}">
+                                            <i data-lucide="file-json" class="w-3.5 h-3.5 text-amber-400"></i>
+ JSON
+                  </button>
+                  <button data-toggle-view="${key}" class="p-2 ${isJsonMode ? 'text-amber-400 bg-amber-500/10 border-amber-500/30' : 'text-zinc-500 hover:text-zinc-300 bg-zinc-800 border-zinc-700'} border rounded-lg transition-all" title="Переключить вид (Текст / JSON)">
+                    <i data-lucide="${isJsonMode ? 'file-text' : 'file-json'}" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>`;
+            }).join('')}
+        </div>`;
+            refreshIcons();
+        }
+
+        function getBodyText(key) {
+            if (state.editedPrompts[key] !== undefined) return state.editedPrompts[key];
+            const [cIdx, sIdx] = key.split('_').map(Number);
+            const scene = state.characters[cIdx].scenarios[sIdx];
+            const disabled = state.selectedScenarios[key] || [];
+            return scene.sections.filter(s => !disabled.includes(s.label)).map(s => `${s.label}: ${s.content}`).join('\n\n');
+        }
+
+        function getFullPrompt(key) {
+            const [cIdx, sIdx] = key.split('_').map(Number);
+            const char = state.characters[cIdx];
+            const body = getBodyText(key);
+
+            // Обработка динамических переменных в базовом промпте
+            const finalBase = state.basePrompt
+                .replace(/{name}/g, char.name || '')
+                .replace(/{role}/g, char.role || '');
+
+            return state.basePos === 'top' ? `${finalBase}\n\n${body}` : `${body}\n\n${finalBase}`;
+        }
+
+        function getFullJsonPrompt(key) {
+            const [cIdx, sIdx] = key.split('_').map(Number);
+            const char = state.characters[cIdx];
+            // Берем текст с учетом возможных ручных правок пользователя
+            const bodyText = getBodyText(key);
+            // Используем существующий парсер, чтобы снова разбить текст на секции 
+            const sections = parseSections(bodyText);
+
+            // Обработка динамических переменных в базовом промпте
+            const finalBase = (state.basePrompt || '')
+                .replace(/{name}/g, char.name || '')
+                .replace(/{role}/g, char.role || '');
+
+            // Архитектура структурированного JSON-промта для Nano Banana 2
+            const nanobanaJson = {
+                style: {
+                    primary: "photorealistic",
+                    rendering_quality: "high-resolution",
+                    lighting: "natural"
+                },
+                subject: {},
+                materials: {},
+                environment: {},
+                composition: {},
+                technical: {},
+                quality: {
+                    details: "highly detailed, sharp focus"
+                }
+            };
+
+            // Базовый промт (например, указания по референсам и камере) уходит в technical
+            if (finalBase.trim() !== '') {
+                nanobanaJson.technical.base_instructions = finalBase.trim();
+            }
+
+            // Динамически распределяем секции текста по правильным блокам NanoBana
+            sections.forEach(s => {
+                const label = s.label ? s.label.toUpperCase() : "ТЕКСТ";
+                const content = s.content.trim();
+
+                if (["ЛИЦО", "ТЕЛО"].includes(label)) {
+                    nanobanaJson.subject[label] = content;
+                } else if (["ОДЕЖДА", "АКСЕССУАРЫ", "МАКИЯЖ"].includes(label)) {
+                    nanobanaJson.materials[label] = content;
+                } else if (["ФОН"].includes(label)) {
+                    nanobanaJson.environment[label] = content;
+                } else if (["ЭМОЦИЯ"].includes(label)) {
+                    nanobanaJson.composition[label] = content;
+                } else {
+                    nanobanaJson.subject[label] = content;
+                }
+            });
+
+            // Удаляем пустые категории, чтобы сделать JSON чистым
+            Object.keys(nanobanaJson).forEach(k => {
+                if (typeof nanobanaJson[k] === 'object' && Object.keys(nanobanaJson[k]).length === 0) {
+                    delete nanobanaJson[k];
+                }
+            });
+
+            return JSON.stringify(nanobanaJson, null, 2);
+        }
+
+        function showToast(msg) {
+            el.toastMsg.textContent = msg;
+            el.toast.classList.remove('opacity-0', 'translate-y-20');
+            setTimeout(() => el.toast.classList.add('opacity-0', 'translate-y-20'), 2500);
+        }
+
+        function setupEventListeners() {
+            el.toggleSidebarBtn.onclick = () => {
+                state.isSidebarOpen = !state.isSidebarOpen;
+                el.sidebar.classList.toggle('sidebar-closed', !state.isSidebarOpen);
+                refreshIcons();
+            };
+
+            el.selectFolderBtn.onclick = () => el.folderInput.click();
+            el.folderInput.onchange = e => processFiles(e.target.files);
+            el.searchInput.oninput = e => { state.searchTerm = e.target.value; renderSidebar(); };
+            el.basePromptInput.oninput = e => state.basePrompt = e.target.value;
+            el.basePosTop.onclick = () => { state.basePos = 'top'; updateBasePosUI(); renderResults(); };
+            el.basePosBottom.onclick = () => { state.basePos = 'bottom'; updateBasePosUI(); renderResults(); };
+            el.resetBtn.onclick = () => { state.selectedScenarios = {}; state.editedPrompts = {}; renderSidebar(); renderResults(); };
+            el.copyAllBtn.onclick = () => {
+                const text = Object.keys(state.selectedScenarios).map(getFullPrompt).join("\n\n---\n\n");
+                navigator.clipboard.writeText(text).then(() => showToast('Все скопировано!'));
+            };
+
+            el.copyAllBtn.onclick = () => {
+                const text = Object.keys(state.selectedScenarios).map(getFullPrompt).join("\n\n---\n\n");
+                navigator.clipboard.writeText(text).then(() => showToast('Все скопировано!'));
+            };
+
+            el.copyAllJsonBtn.onclick = () => {
+                // Собираем все JSON из карточек и формируем единый массив
+                const jsonArr = Object.keys(state.selectedScenarios).map(key => JSON.parse(getFullJsonPrompt(key)));
+                navigator.clipboard.writeText(JSON.stringify(jsonArr, null, 2)).then(() => showToast('Все JSON скопированы!'));
+            };
+
+            function updateCatBtns() {
+                document.querySelectorAll('.cat-sel-btn').forEach(b => {
+                    const isActive = b.dataset.targetCat === state.currentCat;
+                    const activeClasses = "border-amber-500/30 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20";
+                    const inactiveClasses = "border-zinc-800 bg-zinc-950 text-zinc-500 hover:bg-zinc-900 hover:text-zinc-300";
+                    b.classList.remove("border-amber-500/30", "bg-amber-500/10", "text-amber-400", "hover:bg-amber-500/20", "border-zinc-800", "bg-zinc-950", "text-zinc-500", "hover:bg-zinc-900", "hover:text-zinc-300");
+                    (isActive ? activeClasses : inactiveClasses).split(" ").forEach(cls => b.classList.add(cls));
+                });
+            }
+
+            document.querySelectorAll('.cat-sel-btn').forEach(btn => {
+                btn.onclick = () => {
+                    state.currentCat = btn.dataset.targetCat;
+                    updateCatBtns();
+                };
+            });
+
+            el.openAddModalBtn.onclick = () => {
+                state.editingTemplate = null;
+                el.newPromptName.value = '';
+                el.newPromptText.value = '';
+                el.modalContent.querySelector('h3').textContent = 'Добавить новый промт';
+                el.promptModal.classList.remove('hidden', 'opacity-0');
+            };
+
+            el.closeModalBtn.onclick = el.cancelModalBtn.onclick = () => el.promptModal.classList.add('hidden', 'opacity-0');
+
+            el.savePromptBtn.onclick = () => {
+                const name = el.newPromptName.value.trim();
+                const text = el.newPromptText.value.trim();
+                if (name && text) {
+                    // If editing and name changed, remove the old one
+                    if (state.editingTemplate && (state.editingTemplate.name !== name || state.editingTemplate.cat !== state.currentCat)) {
+                        delete state.templates[state.editingTemplate.cat][state.editingTemplate.name];
+                    }
+                    state.templates[state.currentCat][name] = text;
+                    saveTemplates();
+                    updateDropdowns();
+                    el.promptModal.classList.add('hidden', 'opacity-0');
+                    showToast(state.editingTemplate ? 'Шаблон обновлен!' : 'Шаблон сохранен!');
+                }
+            };
+
+            document.onclick = e => {
+                const target = e.target.closest('[data-toggle-group], [data-toggle-scenario], [data-toggle-all-scenarios], [data-remove-card], [data-toggle-section], [data-copy-single], [data-copy-json], [data-apply-template], [data-delete-template], [data-edit-template-btn], [data-toggle-view]');
+                if (!target) return;
+                if (target.dataset.toggleGroup) {
+                    const idx = target.dataset.toggleGroup;
+                    state.openGroups[idx] = !state.openGroups[idx]; renderSidebar();
+                } else if (target.dataset.toggleView) {
+                    const key = target.dataset.toggleView;
+                    state.viewMode[key] = state.viewMode[key] === 'json' ? 'text' : 'json';
+                    renderResults();
+                } else if (target.dataset.toggleAllScenarios) {
+                    const cIdx = parseInt(target.dataset.toggleAllScenarios);
+                    const char = state.characters[cIdx];
+                    const allSelected = char.scenarios.every((_, sIdx) => state.selectedScenarios[`${cIdx}_${sIdx}`]);
+
+                    char.scenarios.forEach((_, sIdx) => {
+                        const key = `${cIdx}_${sIdx}`;
+                        if (allSelected) delete state.selectedScenarios[key];
+                        else if (!state.selectedScenarios[key]) state.selectedScenarios[key] = [];
+                    });
+                    renderSidebar(); renderResults();
+                } else if (target.dataset.toggleScenario) {
+                    const key = target.dataset.toggleScenario;
+                    if (state.selectedScenarios[key]) delete state.selectedScenarios[key];
+                    else state.selectedScenarios[key] = [];
+                    renderSidebar(); renderResults();
+                } else if (target.dataset.removeCard) {
+                    delete state.selectedScenarios[target.dataset.removeCard]; renderSidebar(); renderResults();
+                } else if (target.dataset.toggleSection) {
+                    const [key, label] = target.dataset.toggleSection.split(':');
+                    const dis = state.selectedScenarios[key] || [];
+                    state.selectedScenarios[key] = dis.includes(label) ? dis.filter(l => l !== label) : [...dis, label];
+                    delete state.editedPrompts[key]; renderResults();
+                } else if (target.dataset.copySingle) {
+                    navigator.clipboard.writeText(getFullPrompt(target.dataset.copySingle)).then(() => showToast('Скопировано!'));
+                } else if (target.dataset.copyJson) {
+                    navigator.clipboard.writeText(getFullJsonPrompt(target.dataset.copyJson)).then(() => showToast('JSON скопирован!'));
+                } else if (target.dataset.applyTemplate) {
+                    const [cat, name] = target.dataset.applyTemplate.split(':');
+                    state.basePrompt = state.templates[cat][name]; el.basePromptInput.value = state.basePrompt; renderResults();
+                } else if (target.dataset.deleteTemplate) {
+                    const [cat, name] = target.dataset.deleteTemplate.split(':');
+                    if (confirm(`Удалить ${name}?`)) { delete state.templates[cat][name]; saveTemplates(); updateDropdowns(); }
+                } else if (target.dataset.editTemplateBtn) {
+                    const [cat, name] = target.dataset.editTemplateBtn.split(':');
+                    state.editingTemplate = { cat, name };
+                    state.currentCat = cat;
+                    updateCatBtns();
+                    el.newPromptName.value = name;
+                    el.newPromptText.value = state.templates[cat][name];
+                    el.modalContent.querySelector('h3').textContent = 'Редактировать промт';
+                    el.promptModal.classList.remove('hidden', 'opacity-0');
+                }
+            };
+
+            document.oninput = e => {
+                if (e.target.dataset.editPrompt) state.editedPrompts[e.target.dataset.editPrompt] = e.target.value;
+            };
+        }
+
+        let dragCounter = 0;
+        window.addEventListener('dragenter', e => {
+            e.preventDefault();
+            dragCounter++;
+            el.dragOverlay.classList.remove('hidden', 'opacity-0');
+        });
+        window.addEventListener('dragleave', e => {
+            e.preventDefault();
+            dragCounter--;
+            if (dragCounter === 0) el.dragOverlay.classList.add('opacity-0');
+        });
+        window.addEventListener('dragover', e => e.preventDefault());
+        window.addEventListener('drop', e => {
+            e.preventDefault();
+            dragCounter = 0;
+            el.dragOverlay.classList.add('opacity-0');
+            setTimeout(() => el.dragOverlay.classList.add('hidden'), 300); // прячем после анимации
+            if (e.dataTransfer.files.length > 0) {
+                processFiles(e.dataTransfer.files);
+            }
+        });
+
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+
+</html>
